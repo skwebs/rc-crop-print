@@ -1,21 +1,16 @@
 import { createSlice } from "@reduxjs/toolkit";
 
 const initialState = {
+  images: [],
+  activeImageId: null,
+  editingImageId: null,
+  layoutMode: "single",
   isImageLoaded: false,
-  croppedCanvas: null,
   targetImageWidth: 360,
   targetImageHeight: 450,
-  originalImageMimeType: null,
   backgroundColor: "#008080",
   numRows: 1,
   numCols: 6,
-  outputCanvasImageBlob: null,
-
-  // new ==================================================================
-
-  enableCropImage: false,
-  enableCropTool: false,
-  enableGridTool: false,
   paperSize: "A4",
   isLandscapeLayout: false,
   title: null,
@@ -25,20 +20,87 @@ export const cropSlice = createSlice({
   name: "crop",
   initialState,
   reducers: {
+    addImages(state, action) {
+      const newImages = action.payload;
+      state.images.push(...newImages);
+
+      if (!state.activeImageId && newImages.length > 0) {
+        state.activeImageId = newImages[0].id;
+      }
+
+      if (!state.editingImageId && newImages.length > 0) {
+        state.editingImageId = newImages[0].id;
+      }
+
+      state.isImageLoaded = state.images.length > 0;
+    },
+    replaceImages(state, action) {
+      state.images = action.payload;
+      state.activeImageId = state.images[0]?.id ?? null;
+      state.editingImageId = state.images[0]?.id ?? null;
+      state.isImageLoaded = state.images.length > 0;
+    },
+    setActiveImageId(state, action) {
+      state.activeImageId = action.payload;
+    },
+    setEditingImageId(state, action) {
+      state.editingImageId = action.payload;
+    },
+    setImageCroppedDataUrl(state, action) {
+      const { id, croppedDataUrl } = action.payload;
+      const image = state.images.find((item) => item.id === id);
+      if (image) {
+        image.croppedDataUrl = croppedDataUrl;
+      }
+    },
+    setImageGridSize(state, action) {
+      const { id, numRows, numCols } = action.payload;
+      const image = state.images.find((item) => item.id === id);
+      if (image) {
+        if (typeof numRows === "number") {
+          image.numRows = numRows;
+        }
+        if (typeof numCols === "number") {
+          image.numCols = numCols;
+        }
+      }
+    },
+    setImagePortraitMode(state, action) {
+      const { id, isPortrait } = action.payload;
+      const image = state.images.find((item) => item.id === id);
+      if (image) {
+        image.isPortrait = isPortrait;
+      }
+    },
+    toggleImageSelected(state, action) {
+      const image = state.images.find((item) => item.id === action.payload);
+      if (image) {
+        image.isSelected = !image.isSelected;
+      }
+    },
+    clearAllImages(state) {
+      state.images = [];
+      state.activeImageId = null;
+      state.editingImageId = null;
+      state.isImageLoaded = false;
+    },
+    setLayoutMode(state, action) {
+      state.layoutMode = action.payload;
+      if (action.payload === "single" && state.images.length > 1) {
+        state.images = state.images.slice(0, 1);
+        state.activeImageId = state.images[0]?.id ?? null;
+        state.editingImageId = state.images[0]?.id ?? null;
+      }
+      state.isImageLoaded = state.images.length > 0;
+    },
     setIsImageLoaded(state, action) {
       state.isImageLoaded = action.payload;
-    },
-    setCroppedCanvas(state, action) {
-      state.croppedCanvas = action.payload;
     },
     setTargetImageWidth(state, action) {
       state.targetImageWidth = action.payload;
     },
     setTargetImageHeight(state, action) {
       state.targetImageHeight = action.payload;
-    },
-    setOriginalImageMimeType(state, action) {
-      state.originalImageMimeType = action.payload;
     },
     setBackgroundColor(state, action) {
       state.backgroundColor = action.payload;
@@ -48,20 +110,6 @@ export const cropSlice = createSlice({
     },
     setNumCols(state, action) {
       state.numCols = action.payload;
-    },
-    setOutputCanvasImageBlob(state, action) {
-      state.outputCanvasImageBlob = action.payload;
-    },
-
-    // new ==================================================================
-    setEnableCropImage(state, action) {
-      state.enableCropImage = action.payload;
-    },
-    setEnableCropTool(state, action) {
-      state.enableCropTool = action.payload;
-    },
-    setEnableGridTool(state, action) {
-      state.enableGridTool = action.payload;
     },
     setPaperSize(state, action) {
       state.paperSize = action.payload;
@@ -76,19 +124,22 @@ export const cropSlice = createSlice({
 });
 
 export const {
+  addImages,
+  replaceImages,
+  setActiveImageId,
+  setEditingImageId,
+  setImageCroppedDataUrl,
+  setImageGridSize,
+  setImagePortraitMode,
+  toggleImageSelected,
+  clearAllImages,
+  setLayoutMode,
   setIsImageLoaded,
-  setCroppedCanvas,
   setTargetImageWidth,
   setTargetImageHeight,
-  setOriginalImageMimeType,
   setBackgroundColor,
   setNumRows,
   setNumCols,
-  setOutputCanvasImageBlob,
-
-  setEnableCropImage,
-  setEnableCropTool,
-  setEnableGridTool,
   setPaperSize,
   setIsLandscapeLayout,
   setTitle,

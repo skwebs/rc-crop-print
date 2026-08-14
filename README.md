@@ -4,71 +4,107 @@ RC Crop Print is a React-based image crop and print-layout tool for preparing re
 
 ## Current Features
 
-### 1. Image Upload
-- Upload a single image from your device
+### 1. Two layout modes
+- `Single image repeat`
+- `Multiple images grid`
+
+These modes share the same main page and print-sheet workflow.
+
+### 2. Image upload
+- Upload a single image in single mode
+- Upload multiple images in multiple mode
 - Supported input types:
   - JPEG
   - PNG
   - SVG
 
-### 2. Fixed-Ratio Cropping
+### 3. Fixed-ratio crop editing
 - Crop images using a fixed `4:5` aspect ratio
 - Uses `CropperJS` for interactive image positioning
-- Crop box is fixed for consistent output
+- Crop editing supports:
+  - rotate
+  - flip horizontally
+  - flip vertically
+  - reset rotation
+  - reset all
 
-### 3. Image Adjustments
-- Rotate image with a slider from `-90°` to `90°`
-- Flip image horizontally
-- Flip image vertically
-- Reset rotation
-- Reset all crop adjustments
+### 4. Crop editing modal
+- Crop UI opens only when editing an image
+- In multiple mode, the active image can be edited from the main tool group
+- Keeps the main page focused on layout and output preview
 
-### 4. Cropped Output Generation
-- Cropped image is exported at a fixed size:
-  - `360 x 450` pixels
-- Maintains a consistent portrait photo format for repeated print layouts
+### 5. Single image repeat mode
+- Upload one image
+- Crop it
+- Repeat that image across the sheet using selected rows and columns
+- Supports page portrait / landscape toggle
 
-### 5. Grid-Based Print Layout
-After cropping, the app generates a printable canvas containing repeated copies of the cropped image.
+### 6. Multiple images mode
+- Upload multiple images
+- Show thumbnails at the top of the page
+- Click a thumbnail to make it the active image
+- Active image is indicated by a blue border
+- Each thumbnail has a checkbox to control whether it is shown on the canvas
+- Tool controls act on the active image
 
-#### Supported paper sizes
-- `A4`
-- `4x6`
-- `5x7`
+### 7. Per-image layout in multiple mode
+Each selected image can have its own:
+- row count
+- column count
+- portrait / landscape output orientation
 
-#### Layout controls
-- Select number of rows
-- Select number of columns
-- Toggle portrait / landscape page orientation
-- Choose background color for each photo slot
+In multiple mode:
+- each image forms its own repeated block
+- rows and columns define the block shape for that image
+- blocks render in thumbnail order
+- blocks stack vertically on the page
 
-### 6. Sheet Rendering
-- Builds a print sheet on an HTML canvas
-- Draws repeated copies of the cropped image
-- Applies:
-  - white page background
-  - configurable slot background color
-  - black border around each image
-- Skips grid cells that overflow outside the selected paper size
+### 8. Page and output controls
+- Supported paper sizes:
+  - `A4`
+  - `4x6`
+  - `5x7`
+- Page portrait / landscape toggle
+- Background color picker
+- Download final output image
 
-### 7. Download Output
+### 9. Canvas rendering behavior
+- Builds the final print sheet on an HTML canvas
+- Uses white page background
+- Draws a colored background behind each image cell
+- Draws a black border around each output image
+- In multiple mode, row layout is calculated per row to avoid overlap issues when orientations differ
+
+### 10. Image orientation in multiple mode
+- Each active image can be set to:
+  - `Portrait`
+  - `Landscape`
+- Landscape mode rotates the cropped image by `90°`
+- Rotated images also occupy swapped width/height space on the canvas
+
+### 11. Download output
 - Download the generated sheet as an image
 - Output file uses the source image MIME type when possible
 - File name format:
   - `IMG_<timestamp>.<extension>`
 
-### 8. Re-upload and Re-crop Flow
-- Upload a new image after generating a layout
-- Re-crop the current image without restarting the app
-
 ## Current User Flow
+
+### Single mode
 1. Upload an image
-2. Adjust crop position
-3. Rotate / flip if needed
-4. Crop the image
-5. Choose paper size and grid settings
+2. Edit crop if needed
+3. Set rows, columns, paper size, page orientation, and background color
+4. Preview generated sheet
+5. Download output
+
+### Multiple mode
+1. Upload multiple images
+2. Choose the active image from the thumbnail strip
+3. Use checkbox to show or hide images on the canvas
+4. Edit the active image when needed
+5. Set rows, columns, and image orientation for the active image
 6. Preview generated sheet
-7. Download the final output image
+7. Download output
 
 ## Tech Stack
 - React 18
@@ -81,18 +117,18 @@ After cropping, the app generates a printable canvas containing repeated copies 
 
 ## Project Structure
 - `src/pages/CropAndGrid/CropAndGrid.jsx` - main crop and grid workflow
-- `src/pages/CropAndGrid/SubComponents/CropTools.jsx` - crop controls UI
-- `src/pages/CropAndGrid/SubComponents/GridTools.jsx` - grid and export controls UI
+- `src/pages/CropAndGrid/SubComponents/CropTools.jsx` - crop modal UI
+- `src/pages/CropAndGrid/SubComponents/GridTools.jsx` - grid, layout, and export controls
+- `src/pages/CropAndGrid/SubComponents/ImageThumbnailList.jsx` - thumbnail strip for multi-image mode
 - `src/store/slices/cropSlice.js` - shared app state
 
 ## Current Limitations
 - Only one active tool/page is exposed in routing
-- Crop ratio is fixed to `4:5`
-- Cropped output size is fixed to `360 x 450`
+- Crop ratio is currently fixed to `4:5`
+- Cropped base output size is fixed to `360 x 450`
 - Grid gap and margin are not user-configurable
-- Rows and columns are selected manually
-- No auto-fit layout calculation
 - No PDF export or direct print support yet
+- No advanced drag-and-drop block reordering yet
 
 ## Development
 
