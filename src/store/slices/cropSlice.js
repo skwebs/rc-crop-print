@@ -78,6 +78,26 @@ export const cropSlice = createSlice({
         image.isSelected = !image.isSelected;
       }
     },
+    removeImage(state, action) {
+      const removeId = action.payload;
+      const removeIndex = state.images.findIndex((item) => item.id === removeId);
+
+      if (removeIndex === -1) {
+        return;
+      }
+
+      state.images.splice(removeIndex, 1);
+
+      if (state.activeImageId === removeId) {
+        state.activeImageId = state.images[removeIndex]?.id ?? state.images[removeIndex - 1]?.id ?? null;
+      }
+
+      if (state.editingImageId === removeId) {
+        state.editingImageId = null;
+      }
+
+      state.isImageLoaded = state.images.length > 0;
+    },
     clearAllImages(state) {
       state.images = [];
       state.activeImageId = null;
@@ -132,6 +152,7 @@ export const {
   setImageGridSize,
   setImagePortraitMode,
   toggleImageSelected,
+  removeImage,
   clearAllImages,
   setLayoutMode,
   setIsImageLoaded,

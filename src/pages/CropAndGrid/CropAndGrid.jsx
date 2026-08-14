@@ -8,6 +8,7 @@ import { useSelector, useDispatch } from "react-redux";
 import {
   addImages,
   replaceImages,
+  removeImage,
   setActiveImageId,
   setEditingImageId,
   setImageCroppedDataUrl,
@@ -465,6 +466,7 @@ const CropAndGrid = () => {
               activeImageId={activeImageId}
               onSelectImage={(id) => dispatch(setActiveImageId(id))}
               onToggleImage={(id) => dispatch(toggleImageSelected(id))}
+              onRemoveImage={(id) => dispatch(removeImage(id))}
             />
           )}
 
