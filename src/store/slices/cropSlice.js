@@ -4,7 +4,7 @@ const initialState = {
   images: [],
   activeImageId: null,
   editingImageId: null,
-  layoutMode: "single",
+  layoutMode: "multiple",
   isImageLoaded: false,
   targetImageWidth: 360,
   targetImageHeight: 450,
@@ -34,12 +34,7 @@ export const cropSlice = createSlice({
 
       state.isImageLoaded = state.images.length > 0;
     },
-    replaceImages(state, action) {
-      state.images = action.payload;
-      state.activeImageId = state.images[0]?.id ?? null;
-      state.editingImageId = state.images[0]?.id ?? null;
-      state.isImageLoaded = state.images.length > 0;
-    },
+
     setActiveImageId(state, action) {
       state.activeImageId = action.payload;
     },
@@ -104,15 +99,7 @@ export const cropSlice = createSlice({
       state.editingImageId = null;
       state.isImageLoaded = false;
     },
-    setLayoutMode(state, action) {
-      state.layoutMode = action.payload;
-      if (action.payload === "single" && state.images.length > 1) {
-        state.images = state.images.slice(0, 1);
-        state.activeImageId = state.images[0]?.id ?? null;
-        state.editingImageId = state.images[0]?.id ?? null;
-      }
-      state.isImageLoaded = state.images.length > 0;
-    },
+
     setIsImageLoaded(state, action) {
       state.isImageLoaded = action.payload;
     },
@@ -145,7 +132,7 @@ export const cropSlice = createSlice({
 
 export const {
   addImages,
-  replaceImages,
+
   setActiveImageId,
   setEditingImageId,
   setImageCroppedDataUrl,
@@ -154,7 +141,7 @@ export const {
   toggleImageSelected,
   removeImage,
   clearAllImages,
-  setLayoutMode,
+
   setIsImageLoaded,
   setTargetImageWidth,
   setTargetImageHeight,

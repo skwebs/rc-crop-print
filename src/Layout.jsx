@@ -1,6 +1,5 @@
 import { Outlet } from "react-router-dom";
-import Footer from "./components/Footer/Footer";
-import Navigation from "./components/Navigation/Navigation";
+// import Footer from "./components/Footer/Footer";
 import { useEffect } from "react";
 import { useSelector } from "react-redux";
 
@@ -11,12 +10,11 @@ const Layout = () => {
   }, [title]);
 
   return (
-    <div className="min-h-screen flex flex-col bg-slate-100">
-      <Navigation />
+    <div className="flex min-h-screen flex-col bg-slate-100 text-slate-900">
       <main className="flex-1">
         <Outlet />
       </main>
-      <Footer />
+      {/* <Footer /> */}
     </div>
   );
 };

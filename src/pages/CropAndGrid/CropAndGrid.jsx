@@ -7,7 +7,6 @@ import ImageThumbnailList from "./SubComponents/ImageThumbnailList";
 import { useSelector, useDispatch } from "react-redux";
 import {
   addImages,
-  replaceImages,
   removeImage,
   setActiveImageId,
   setEditingImageId,
@@ -21,22 +20,21 @@ const CropAndGrid = () => {
   const images = useSelector((state) => state.images);
   const activeImageId = useSelector((state) => state.activeImageId);
   const editingImageId = useSelector((state) => state.editingImageId);
-  const layoutMode = useSelector((state) => state.layoutMode);
   const isImageLoaded = useSelector((state) => state.isImageLoaded);
   const targetImageWidth = useSelector((state) => state.targetImageWidth);
   const targetImageHeight = useSelector((state) => state.targetImageHeight);
   const backgroundColor = useSelector((state) => state.backgroundColor);
-  const numRows = useSelector((state) => state.numRows);
-  const numCols = useSelector((state) => state.numCols);
   const isLandscapeLayout = useSelector((state) => state.isLandscapeLayout);
   const paperSizeKey = useSelector((state) => state.paperSize);
 
   const imageRef = useRef(null);
   const canvasRef = useRef(null);
   const cropperRef = useRef(null);
+  const uploadInputRef = useRef(null);
 
   const [rotateValue, setRotateValue] = useState(0);
   const [outputCanvasImageBlob, setOutputCanvasImageBlob] = useState(null);
+  const [isToolsDrawerOpen, setIsToolsDrawerOpen] = useState(false);
 
   useEffect(() => {
     dispatch(setTitle("Crop & Grid"));
@@ -44,36 +42,31 @@ const CropAndGrid = () => {
 
   const activeImage = useMemo(
     () => images.find((image) => image.id === activeImageId) ?? null,
-    [images, activeImageId]
+    [images, activeImageId],
   );
 
   const editingImage = useMemo(
     () => images.find((image) => image.id === editingImageId) ?? null,
-    [images, editingImageId]
+    [images, editingImageId],
   );
 
-  const drawableImages = useMemo(() => {
-    const cropped = images.filter((image) => image.croppedDataUrl && image.isSelected);
-    if (layoutMode === "single") {
-      return cropped.slice(0, 1);
-    }
-    return cropped;
-  }, [images, layoutMode]);
+  const drawableImages = useMemo(
+    () => images.filter((image) => image.croppedDataUrl && image.isSelected),
+    [images],
+  );
 
   const visibleImagesCount = drawableImages.length;
 
-  const multiModeBlocks = useMemo(() => {
-    if (layoutMode !== "multiple") {
-      return [];
-    }
-
-    return drawableImages.map((image) => ({
-      image,
-      rows: Math.max(image.numRows || 1, 1),
-      cols: Math.max(image.numCols || 1, 1),
-      isPortrait: image.isPortrait !== false,
-    }));
-  }, [drawableImages, layoutMode]);
+  const multiModeBlocks = useMemo(
+    () =>
+      drawableImages.map((image) => ({
+        image,
+        rows: Math.max(image.numRows || 1, 1),
+        cols: Math.max(image.numCols || 1, 1),
+        isPortrait: image.isPortrait !== false,
+      })),
+    [drawableImages],
+  );
 
   const initCropper = useCallback(() => {
     if (!imageRef.current) {
@@ -151,19 +144,32 @@ const CropAndGrid = () => {
     }
 
     const imageItems = selectedFiles.map(createImageItem);
+    dispatch(addImages(imageItems));
 
-    if (layoutMode === "single") {
-      dispatch(replaceImages([imageItems[0]]));
-      dispatch(setEditingImageId(imageItems[0].id));
+    if (imageItems[0]) {
       dispatch(setActiveImageId(imageItems[0].id));
-    } else {
-      dispatch(addImages(imageItems));
-      if (imageItems[0]) {
-        dispatch(setActiveImageId(imageItems[0].id));
-      }
+      dispatch(setEditingImageId(imageItems[0].id));
     }
 
     event.target.value = "";
+    setIsToolsDrawerOpen(false);
+  };
+
+  const openUploadPicker = () => {
+    uploadInputRef.current?.click();
+  };
+
+  const handleThumbnailWheelScroll = (event) => {
+    const hasHorizontalOverflow =
+      event.currentTarget.scrollWidth > event.currentTarget.clientWidth;
+    if (!hasHorizontalOverflow) {
+      return;
+    }
+
+    if (Math.abs(event.deltaY) > Math.abs(event.deltaX)) {
+      event.preventDefault();
+      event.currentTarget.scrollLeft += event.deltaY;
+    }
   };
 
   const handleCropImage = () => {
@@ -179,8 +185,10 @@ const CropAndGrid = () => {
     dispatch(
       setImageCroppedDataUrl({
         id: editingImage.id,
-        croppedDataUrl: croppedImageData.toDataURL(editingImage.mimeType || "image/png"),
-      })
+        croppedDataUrl: croppedImageData.toDataURL(
+          editingImage.mimeType || "image/png",
+        ),
+      }),
     );
     dispatch(setEditingImageId(null));
   };
@@ -224,14 +232,8 @@ const CropAndGrid = () => {
       "4x6": { width: 1200, height: 1800 },
       "5x7": { width: 1500, height: 2100 },
     }),
-    []
+    [],
   );
-
-  const paperSizeOptions = Object.entries(paperSizes).map(([label]) => (
-    <option key={label} value={label}>
-      Paper {label}
-    </option>
-  ));
 
   const paperSize = paperSizes[paperSizeKey] || paperSizes.A4;
 
@@ -273,38 +275,6 @@ const CropAndGrid = () => {
       return;
     }
 
-    if (layoutMode === "single") {
-      const singleImage = drawableImages[0];
-
-      loadImage(singleImage.croppedDataUrl)
-        .then((sourceImage) => {
-          for (let row = 0; row < numRows; row++) {
-            for (let col = 0; col < numCols; col++) {
-              const x = col * (targetImageWidth + gap) + margin;
-              const y = row * (targetImageHeight + gap) + margin;
-
-              if (x + targetImageWidth > width || y + targetImageHeight > height) {
-                continue;
-              }
-
-              ctx.fillStyle = backgroundColor;
-              ctx.fillRect(x, y, targetImageWidth, targetImageHeight);
-              ctx.drawImage(sourceImage, x, y, targetImageWidth, targetImageHeight);
-              ctx.strokeStyle = "black";
-              ctx.lineWidth = 5;
-              ctx.strokeRect(x, y, targetImageWidth, targetImageHeight);
-            }
-          }
-
-          outputCanvas.toBlob((blob) => {
-            setOutputCanvasImageBlob(blob);
-          }, singleImage.mimeType || "image/png");
-        })
-        .catch(() => setOutputCanvasImageBlob(null));
-
-      return;
-    }
-
     if (!multiModeBlocks.length) {
       setOutputCanvasImageBlob(null);
       return;
@@ -314,7 +284,7 @@ const CropAndGrid = () => {
       multiModeBlocks.map(async (block) => ({
         ...block,
         sourceImage: await loadImage(block.image.croppedDataUrl),
-      }))
+      })),
     )
       .then((loadedBlocks) => {
         const rowLayouts = [];
@@ -367,7 +337,13 @@ const CropAndGrid = () => {
           }
 
           rowLayout.cells.forEach((cell) => {
-            const { sourceImage, x, width: cellWidth, height: cellHeight, isPortrait } = cell;
+            const {
+              sourceImage,
+              x,
+              width: cellWidth,
+              height: cellHeight,
+              isPortrait,
+            } = cell;
             const y = rowLayout.y;
 
             if (x + cellWidth > width || y + cellHeight > height) {
@@ -388,7 +364,7 @@ const CropAndGrid = () => {
                 -cellHeight / 2,
                 -cellWidth / 2,
                 cellHeight,
-                cellWidth
+                cellWidth,
               );
               ctx.restore();
             }
@@ -406,13 +382,10 @@ const CropAndGrid = () => {
       })
       .catch(() => setOutputCanvasImageBlob(null));
   }, [
-    layoutMode,
     drawableImages,
     multiModeBlocks,
     isLandscapeLayout,
     paperSize,
-    numCols,
-    numRows,
     targetImageWidth,
     targetImageHeight,
     backgroundColor,
@@ -436,91 +409,144 @@ const CropAndGrid = () => {
     }
   };
 
-  const gridRows = 10;
-  const rowOptions = Array.from({ length: gridRows }).map((_, index) => {
-    const rowNumber = index + 1;
-    return (
-      <option key={`row-${rowNumber}`} value={rowNumber}>
-        Row {rowNumber}
-      </option>
-    );
-  });
-
-  const gridCols = 10;
-  const colOptions = Array.from({ length: gridCols }).map((_, index) => {
-    const colNumber = index + 1;
-    return (
-      <option key={`col-${colNumber}`} value={colNumber}>
-        Column {colNumber}
-      </option>
-    );
-  });
+  const toolsPanel = (
+    <GridTools
+      handleImageChange={handleImageChange}
+      downloadCanvas={downloadCanvas}
+      totalImages={images.length}
+      visibleImagesCount={visibleImagesCount}
+      activeImage={activeImage}
+      hasDownloadableOutput={Boolean(outputCanvasImageBlob)}
+      onEditActiveImage={() => {
+        if (activeImageId) {
+          dispatch(setEditingImageId(activeImageId));
+          setIsToolsDrawerOpen(false);
+        }
+      }}
+    />
+  );
 
   return (
     <div className="w-full">
-      <div className="max-w-screen-xl p-4 mx-auto">
-        <div className="max-w-screen-sm mx-auto">
-          {layoutMode === "multiple" && images.length > 0 && (
-            <ImageThumbnailList
-              images={images}
-              activeImageId={activeImageId}
-              onSelectImage={(id) => dispatch(setActiveImageId(id))}
-              onToggleImage={(id) => dispatch(toggleImageSelected(id))}
-              onRemoveImage={(id) => dispatch(removeImage(id))}
-            />
-          )}
+      <div className="mx-auto max-w-screen-2xl px-4 py-4 lg:px-6">
+        <input
+          ref={uploadInputRef}
+          accept="image/jpeg, image/png, image/svg+xml"
+          type="file"
+          className="sr-only"
+          onChange={handleImageChange}
+          multiple
+        />
 
-          <GridTools
-            handleImageChange={handleImageChange}
-            colOptions={colOptions}
-            downloadCanvas={downloadCanvas}
-            paperSizeOptions={paperSizeOptions}
-            rowOptions={rowOptions}
-            totalImages={images.length}
-            visibleImagesCount={visibleImagesCount}
-            activeImage={activeImage}
-            onEditActiveImage={() => {
-              if (activeImageId) {
-                dispatch(setEditingImageId(activeImageId));
-              }
-            }}
+        <div className="sticky top-0 z-20 mb-4">
+          <ImageThumbnailList
+            images={images}
+            activeImageId={activeImageId}
+            onSelectImage={(id) => dispatch(setActiveImageId(id))}
+            onToggleImage={(id) => dispatch(toggleImageSelected(id))}
+            onRemoveImage={(id) => dispatch(removeImage(id))}
+            onUploadMore={openUploadPicker}
+            onScroll={handleThumbnailWheelScroll}
           />
+        </div>
 
-          {drawableImages.length > 0 && <canvas className="w-full shadow-lg mb-4" ref={canvasRef} />}
+        <div className="grid gap-4 lg:h-[calc(100vh-120px)] lg:grid-cols-[minmax(0,1fr)_380px] xl:grid-cols-[minmax(0,1fr)_400px]">
+          <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm lg:h-full lg:min-h-0">
+            <div className="mb-4 flex items-center justify-between gap-2">
+              <div>
+                <h2 className="text-base font-semibold text-slate-800">
+                  Print preview
+                </h2>
+                <p className="text-xs text-slate-500">
+                  Preview updates from visible, cropped thumbnails in order.
+                </p>
+              </div>
+              {images.length > 0 && (
+                <div className="rounded-full text-nowrap bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-600">
+                  {visibleImagesCount} shown
+                </div>
+              )}
+            </div>
 
-          {!isImageLoaded && (
-            <div className="relative rounded p-5 hover:bg-white inline-block shadow-md bg-slate-100 transition-all duration-100 w-full">
-              <div className="shadow flex justify-center flex-col relative border border-blue-500 w-60 max-w-xs aspect-[4/5] overflow-hidden mx-auto">
-                <div className="flex flex-col items-center p-6 text-center">
-                  <div className="flex items-center flex-wrap justify-center">
-                    Below click on
-                    <div className="p-1 rounded mx-2 shadow border">
-                      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="h-6 w-6">
-                        <path d="M9.25 13.25a.75.75 0 001.5 0V4.636l2.955 3.129a.75.75 0 001.09-1.03l-4.25-4.5a.75.75 0 00-1.09 0l-4.25 4.5a.75.75 0 101.09 1.03L9.25 4.636v8.614z" />
-                        <path d="M3.5 12.75a.75.75 0 00-1.5 0v2.5A2.75 2.75 0 004.75 18h10.5A2.75 2.75 0 0018 15.25v-2.5a.75.75 0 00-1.5 0v2.5c0 .69-.56 1.25-1.25 1.25H4.75c-.69 0-1.25-.56-1.25-1.25v-2.5z" />
-                      </svg>
-                    </div>
-                    for uploading image{layoutMode === "multiple" ? "s" : ""}.
-                  </div>
+            {drawableImages.length > 0 ? (
+              <div className="overflow-x-hidden overflow-y-auto rounded-xl bg-slate-50 p-2 sm:p-3 lg:h-[calc(100%-52px)]">
+                <div className="flex min-h-full min-w-0 justify-center">
+                  <canvas
+                    className="block h-auto w-full max-w-full object-contain shadow-lg sm:w-auto"
+                    ref={canvasRef}
+                  />
                 </div>
               </div>
-            </div>
-          )}
+            ) : !isImageLoaded ? (
+              <button
+                type="button"
+                onClick={openUploadPicker}
+                className="flex w-full flex-col items-center justify-center rounded-xl border-2 border-dashed border-blue-300 bg-slate-50 px-6 py-16 text-center transition-colors hover:border-blue-500 hover:bg-blue-50"
+              >
+                <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-full border border-blue-300 text-2xl font-light text-blue-600">
+                  +
+                </div>
+                <div className="text-base font-semibold text-slate-700">
+                  Upload images
+                </div>
+                <div className="mt-1 text-sm text-slate-500">
+                  Start by adding one or more images to crop and arrange.
+                </div>
+              </button>
+            ) : (
+              <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50 px-6 py-16 text-center text-sm text-slate-500">
+                No visible cropped images to preview. Select the eye icon and
+                crop at least one image.
+              </div>
+            )}
+          </section>
 
-          {editingImage && (
-            <CropTools
-              handleCropImage={handleCropImage}
-              handleRotate={handleRotate}
-              handleFlip={handleFlip}
-              handleResetRotate={handleResetRotate}
-              handleResetAll={handleResetAll}
-              rotateValue={rotateValue}
-              activeImageName={editingImage?.name}
-              onClose={() => dispatch(setEditingImageId(null))}
-              imageRef={imageRef}
-            />
-          )}
+          <aside className="hidden lg:block lg:h-full lg:min-h-0 lg:overflow-hidden">
+            {toolsPanel}
+          </aside>
         </div>
+
+        {isToolsDrawerOpen && (
+          <div className="fixed inset-x-0 bottom-0 z-30 lg:hidden pointer-events-none ">
+            <div className="pointer-events-auto mx-2 mb-2 flex max-h-[62vh]  flex-col overflow-hidden rounded-t-3xl rounded-b-2xl border border-slate-200 bg-slate-400 shadow-2xl">
+              <div className="relative flex flex-shrink-0 items-center justify-center   p-2 ">
+                <button
+                  type="button"
+                  onClick={() => setIsToolsDrawerOpen(false)}
+                  className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm text-slate-600"
+                >
+                  Close
+                </button>
+              </div>
+              <div className="min-h-0 flex-1 px-4 bg-slate-400 overflow-y-auto">
+                {toolsPanel}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {editingImage && (
+          <CropTools
+            handleCropImage={handleCropImage}
+            handleRotate={handleRotate}
+            handleFlip={handleFlip}
+            handleResetRotate={handleResetRotate}
+            handleResetAll={handleResetAll}
+            rotateValue={rotateValue}
+            activeImageName={editingImage?.name}
+            onClose={() => dispatch(setEditingImageId(null))}
+            imageRef={imageRef}
+          />
+        )}
+        {!isToolsDrawerOpen && (
+          <button
+            type="button"
+            onClick={() => setIsToolsDrawerOpen(true)}
+            className="fixed bottom-4 right-4 z-20 flex h-12 items-center justify-center rounded-full border border-slate-200 bg-white px-4 text-sm font-medium text-slate-700 shadow-lg lg:hidden"
+          >
+            Tools
+          </button>
+        )}
       </div>
     </div>
   );

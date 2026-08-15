@@ -1,12 +1,10 @@
-
 const Logo = () => {
-    return (
-        <>
-            <span className=" gap-2">
-                <span className="text-sky-500">SK</span> <span className="text-fuchsia-500">Webs</span>
-            </span>
-        </>
-    )
-}
+  return (
+    <span className="inline-flex items-center gap-1 leading-none">
+      <span className="text-sky-500">RC</span>
+      <span className="text-fuchsia-500">Print</span>
+    </span>
+  );
+};
 
-export default Logo
+export default Logo;
